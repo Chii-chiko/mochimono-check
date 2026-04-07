@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>旅行持ち物チェック</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #f5f5f7;
+      --card: #ffffff;
+      --accent: #007aff;
+      --accent-light: #e8f2ff;
+      --text: #1c1c1e;
+      --text-sub: #6e6e73;
+      --check-done: #34c759;
+      --border: #e5e5ea;
+      --radius: 14px;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 100px;
+    }
+
+    /* ヘッダー */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: rgba(245, 245, 247, 0.85);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      padding: 16px 20px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    header h1 {
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+    }
+
+    .progress-wrap {
+      margin-top: 10px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .progress-bar {
+      flex: 1;
+      height: 6px;
+      background: var(--border);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: var(--check-done);
+      border-radius: 99px;
+      transition: width 0.3s ease;
+    }
+
+    .progress-label {
+      font-size: 13px;
+      color: var(--text-sub);
+      white-space: nowrap;
+    }
+
+    /* カテゴリセクション */
+    .section {
+      margin: 20px 16px 0;
+    }
+
+    .section-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-sub);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 8px;
+      padding-left: 4px;
+    }
+
+    .card {
+      background: var(--card);
+      border-radius: var(--radius);
+      overflow: hidden;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+    }
+
+    /* アイテム行 */
+    .item {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+      transition: background 0.15s;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    .item:last-child { border-bottom: none; }
+    .item:active { background: var(--bg); }
+
+    /* チェックボックス */
+    .check-icon {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      border: 2px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: background 0.2s, border-color 0.2s;
+      font-size: 14px;
+      color: transparent;
+    }
+
+    .item.checked .check-icon {
+      background: var(--check-done);
+      border-color: var(--check-done);
+      color: white;
+    }
+
+    /* テキスト */
+    .item-text {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .item-name {
+      font-size: 16px;
+      font-weight: 500;
+      transition: color 0.2s, text-decoration 0.2s;
+    }
+
+    .item.checked .item-name {
+      color: var(--text-sub);
+      text-decoration: line-through;
+    }
+
+    .item-sub {
+      font-size: 12px;
+      color: var(--text-sub);
+      margin-top: 2px;
+    }
+
+    /* リセットボタン */
+    .reset-btn {
+      position: fixed;
+      bottom: 28px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--accent);
+      color: white;
+      border: none;
+      border-radius: 99px;
+      padding: 14px 32px;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 4px 16px rgba(0,122,255,0.35);
+      transition: opacity 0.2s, transform 0.1s;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .reset-btn:active {
+      opacity: 0.85;
+      transform: translateX(-50%) scale(0.97);
+    }
+
+    /* 完了バナー */
+    .complete-banner {
+      display: none;
+      margin: 20px 16px 0;
+      background: var(--accent-light);
+      border: 1px solid var(--accent);
+      border-radius: var(--radius);
+      padding: 16px;
+      text-align: center;
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--accent);
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>旅行持ち物チェック ❄️</h1>
+  <div class="progress-wrap">
+    <div class="progress-bar">
+      <div class="progress-fill" id="progressFill"
+           style="width: {{ (checked / total * 100) | round(1) if total else 0 }}%"></div>
+    </div>
+    <span class="progress-label" id="progressLabel">{{ checked }} / {{ total }}</span>
+  </div>
+</header>
+
+<div id="completeBanner" class="complete-banner"
+     {% if checked == total and total > 0 %}style="display:block"{% endif %}>
+  すべて準備完了！
+</div>
+
+{% for cat_name, items in categories.items() %}
+<section class="section">
+  <div class="section-title">{{ cat_name }}</div>
+  <div class="card">
+    {% for item in items %}
+    <div class="item {% if item.is_checked %}checked{% endif %}"
+         id="item-{{ item.item_id }}"
+         onclick="toggleItem({{ trip_id }}, {{ item.item_id }})">
+      <div class="check-icon">✓</div>
+      <div class="item-text">
+        <div class="item-name">{{ item.item_name }}</div>
+        {% if item.paired_with %}
+        <div class="item-sub">{{ item.paired_with }} とセット</div>
+        {% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endfor %}
+
+<button class="reset-btn" onclick="resetAll({{ trip_id }})">リセット</button>
+
+<script>
+  let checked = {{ checked }};
+  const total  = {{ total }};
+  const tripId = {{ trip_id }};
+
+  function updateProgress() {
+    const pct = total ? (checked / total * 100).toFixed(1) : 0;
+    document.getElementById('progressFill').style.width = pct + '%';
+    document.getElementById('progressLabel').textContent = checked + ' / ' + total;
+    document.getElementById('completeBanner').style.display =
+      (checked === total && total > 0) ? 'block' : 'none';
+  }
+
+  async function toggleItem(tripId, itemId) {
+    const el = document.getElementById('item-' + itemId);
+    const wasChecked = el.classList.contains('checked');
+
+    // 楽観的UI更新
+    el.classList.toggle('checked');
+    checked += wasChecked ? -1 : 1;
+    updateProgress();
+
+    try {
+      const res = await fetch(`/check/${tripId}/${itemId}`, { method: 'POST' });
+      if (!res.ok) throw new Error('server error');
+    } catch {
+      // ロールバック
+      el.classList.toggle('checked');
+      checked += wasChecked ? 1 : -1;
+      updateProgress();
+      alert('通信エラーが発生しました');
+    }
+  }
+
+  async function resetAll(tripId) {
+    if (!confirm('チェックをすべてリセットしますか？')) return;
+    await fetch(`/reset/${tripId}`, { method: 'POST' });
+    document.querySelectorAll('.item.checked').forEach(el => el.classList.remove('checked'));
+    checked = 0;
+    updateProgress();
+  }
+</script>
+</body>
+</html>
